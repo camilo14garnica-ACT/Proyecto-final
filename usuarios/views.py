@@ -529,25 +529,5 @@ PERSONAL = {
     'VETERINARIO': {'clase': 'rol-veterinario', 'etiqueta': 'Vterinario/a', 'icono': '🩺'}
 }
 
-@login_required
-def bienvenida(request):
-    rol = request.user.rol
-    destino = resolve_url(DESTINOS.get(rol, DESTINOS['CLIENTE']))
-    
-    #La pantalla solo sale una vez por cada inicio de sesion
-    #Si alguien entra a /bienvenida/ por su cuenta, pasa directo a su destino.
-    if not request.session.pop('mostrar_bienvenida', False):
-        return redirect(destino)
-    
-    if rol == 'CLIENTE':
-        return render(request, 'usuarios/bienvenida_cliente.html', {'destinino': destino})
-    
-    datos = PERSONAL.get(rol)
-    if datos is None:
-        return redirect(destino)
-    
-    return render(request, 'usuarios/bienvenida_personal.html' {
-        'destino': destino,
-        'nombre':
-    })
+
     

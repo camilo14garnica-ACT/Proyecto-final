@@ -14,6 +14,7 @@ from .models import HORAS_MINIMAS_CANCELAR, CategoriaServicio, Cita, Servicio, a
 from .permisos import solo_clientes
 
 
+# ---------------------------------------------------------------- páginas
 
 def lista_servicios(request):
     """Página pública con los servicios activos, agrupados por categoría."""
@@ -58,9 +59,9 @@ def agendar_cita(request):
                 )
                 return redirect("citas:mis_citas")
     else:
-        #si viene desde la pagina de servicios, ya trae el servicio elegido
-        form = AgendarCitaForm(clientes=request.user, initial={"servicio": request.GET.get("servicio")})
-        
+        # Si viene desde la página de servicios, ya trae el servicio elegido
+        form = AgendarCitaForm(cliente=request.user, initial={"servicio": request.GET.get("servicio")})
+
     hoy = ahora_local().date()
     contexto = {
         "form": form,
@@ -69,8 +70,8 @@ def agendar_cita(request):
         # FullCalendar trata el final del rango como "hasta, sin incluir"
         "fecha_max": hoy + timedelta(days=services.DIAS_MAXIMOS_AGENDA + 1),
     }
-    
-    return render(request, "citas/agendar,html", contexto)
+    return render(request, "citas/agendar.html", contexto)
+
 
 @solo_clientes
 def mis_citas(request):
@@ -94,7 +95,8 @@ def mis_citas(request):
         "anteriores": anteriores,
         "horas_cancelar": HORAS_MINIMAS_CANCELAR,
     })
-    
+
+
 @solo_clientes
 @require_http_methods(["GET", "POST"])
 def cancelar_cita(request, pk):
@@ -114,12 +116,16 @@ def cancelar_cita(request, pk):
         else:
             messages.success(request, "Tu cita fue cancelada.")
         return redirect("citas:mis_citas")
-    
+
     return render(request, "citas/cancelar_cita.html", {
         "cita": cita,
         "puede_cancelar": cita.puede_cancelar_cliente(),
         "horas_cancelar": HORAS_MINIMAS_CANCELAR,
     })
+
+
+# ---------------------------------------------------------------- datos para el calendario
+
 def _servicio_activo(request):
     """Lee ?servicio=<id> de la dirección. Devuelve None si no es válido."""
     try:
@@ -135,8 +141,8 @@ def _fecha(texto):
         return parse_date((texto or "")[:10])
     except ValueError:
         return None
-    
-    
+
+
 @solo_clientes
 @require_GET
 def api_horarios(request):
@@ -148,21 +154,21 @@ def api_horarios(request):
     horas = [f"{hora:%H:%M}" for hora in services.horarios_libres(servicio, fecha)]
     return JsonResponse({"horas": horas})
 
-    
-    @solo_clientes
-    @require_GET
-    def api_dias(request):
-        """dias  con horarios libres, en el formato que entiende fullcalendar."""
-        servicio = _servicio_activo(request)
-        desde = _fecha(request.GET.get("start"))
-        hasta = _fecha(require_GET.get("end"))
-        if Servicio is none:
-            return JsonResponse([], safe=False) # todavia no eligio servicio
-        if desde is none or hasta is none:
-            return JsonResponse({"error": "datos no validos."}, status=400)
-        dias = services.dias_con_disponibilidad(servicio, desde, hasta)
-        eventos =[
-           {"start": f"{dia:%Y-%m-%d}", "display": "background", "color": "#198754"}
+
+@solo_clientes
+@require_GET
+def api_dias(request):
+    """Días con horarios libres, en el formato que entiende FullCalendar."""
+    servicio = _servicio_activo(request)
+    desde = _fecha(request.GET.get("start"))
+    hasta = _fecha(request.GET.get("end"))
+    if servicio is None:
+        return JsonResponse([], safe=False)  # todavía no eligió servicio
+    if desde is None or hasta is None:
+        return JsonResponse({"error": "Datos no válidos."}, status=400)
+    dias = services.dias_con_disponibilidad(servicio, desde, hasta)
+    eventos = [
+        {"start": f"{dia:%Y-%m-%d}", "display": "background", "color": "#198754"}
         for dia in dias
     ]
     return JsonResponse(eventos, safe=False)
