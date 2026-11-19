@@ -110,45 +110,45 @@ class Servicio(models.Model):
     #Ej Dr. Perez, lunes, 08:00 a 12.00
     #Puede tener varios horarios el mismos dia (mañana y tarde)
     
-    class HorarioVeterinario(models.Model):
-        #settings.AUTH_USER_MODEL = tu modelo Usuario.
-        #CASCADE: si se borra el veterinario, se borran sus horarios
-        # limit_choices_to: en el formulario solo salen usuarios con rol VETERINARIO.
-        veterinario = models.ForeignKey(
-            settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
-            related_name='horarios', limit_choices_to={'rol': 'VETERINARIO'}
-        )
-        #Guarda un numero de 0 a 6, pero en pantalla muestra "lunes", "martes" ....
-        dia_semana = models.PositiveSmallIntegerField('Dia', choices=DiaSemana.choices)
-        # TimeField guarda solo la hora (sin fecha)
-        hora_inicio = models.TimeField('Desde')
-        hora_fin = models.TimeField('Hasta')
-        # Para apagar un horario sin borrarlo
-        activo = models.BooleanField(default=True)
+class HorarioVeterinario(models.Model):
+    #settings.AUTH_USER_MODEL = tu modelo Usuario.
+    #CASCADE: si se borra el veterinario, se borran sus horarios
+    # limit_choices_to: en el formulario solo salen usuarios con rol VETERINARIO.
+    veterinario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='horarios', limit_choices_to={'rol': 'VETERINARIO'}
+    )
+    #Guarda un numero de 0 a 6, pero en pantalla muestra "lunes", "martes" ....
+    dia_semana = models.PositiveSmallIntegerField('Dia', choices=DiaSemana.choices)
+    # TimeField guarda solo la hora (sin fecha)
+    hora_inicio = models.TimeField('Desde')
+    hora_fin = models.TimeField('Hasta')
+    # Para apagar un horario sin borrarlo
+    activo = models.BooleanField(default=True)
         
-        class Meta:
-            verbose_name = 'Horario de veterinario'
-            verbose_name_plural = 'Horario de veterinario'
-            ordering = ['veterinario', 'dia_semana', 'hora_inicio']
+    class Meta:
+        verbose_name = 'Horario de veterinario'
+        verbose_name_plural = 'Horario de veterinario'
+        ordering = ['veterinario', 'dia_semana', 'hora_inicio']
         
-        def __str__(self):
+    def __str__(self):
             #get_dia_semana_diaplay() convierte el numero en texto: 0 -> "lunes"
-            #:%H:%M muestra la hora como 08:00
-            return (f'{self.veterinario} - {self.get_dia_semana_display()}'
-                    f'{self.hora_inicio:%H:%M} a {self.hora_fin:%H:%M}')
+        #:%H:%M muestra la hora como 08:00
+        return (f'{self.veterinario} - {self.get_dia_semana_display()}'
+                f'{self.hora_inicio:%H:%M} a {self.hora_fin:%H:%M}')
             
             
-        def clean(self):
-            #clean() es la revision que Django hace antes de guardar desde un formulario
-            #Aqui ponemos reglas que un campo solo no puede revisar.
-            if self.hora_inicio and self.hora_fin:
-                #Regla 1: no puede empezar despues de terminar
-                if self.hora_inicio >= self.hora_fin:
-                    raise ValidationError('La hora de inicio debe ser antes de la hora de fin.')
-                #Regla 2: la horas deben caer en bloques de 30 minutos Ej (0:00 u 8:30, no 8:00 a 8:15)
-                for hora in(self.hora_inicio, self.hora_fin):
-                    if hora.minute % MINUTOS_POR_BLOQUE or hora.second:
-                        raise ValidationError('Las horas deben ser en punto o y media')
+    def clean(self):
+        #clean() es la revision que Django hace antes de guardar desde un formulario
+        #Aqui ponemos reglas que un campo solo no puede revisar.
+        if self.hora_inicio and self.hora_fin:
+            #Regla 1: no puede empezar despues de terminar
+            if self.hora_inicio >= self.hora_fin:
+                raise ValidationError('La hora de inicio debe ser antes de la hora de fin.')
+            #Regla 2: la horas deben caer en bloques de 30 minutos Ej (0:00 u 8:30, no 8:00 a 8:15)
+            for hora in(self.hora_inicio, self.hora_fin):
+                if hora.minute % MINUTOS_POR_BLOQUE or hora.second:
+                    raise ValidationError('Las horas deben ser en punto o y media')
                     
 #---------------------------------------------------------------------------------------------------------
 #MODELO DE DIAS NO DSIPONIBLES
@@ -300,7 +300,7 @@ def calcular_hora_fin(self):
     #Hora de inicio + duracion del servicio = hora en que termina 
     #Ej 8:00 + 60min = 9:00
     inicio = datetime.combine(self.fecha, self.hora_inicio)
-    return (inicio + timedelta(minutes=seconds.servicio.duracion_minutos)).time()
+    return (inicio + timedelta(minutes=self.servicio.duracion_minutos)).time()
 
 def puede_cancelarse(self):
     #Solo se cancelan citas pendientes o confirmadas
