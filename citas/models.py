@@ -249,8 +249,6 @@ class Cita(models.Model):
     
     
     
-    
-    
     #auto_now_add: guarda la fehca UNA vez, cuando se crea la cita.
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     #auto_now: se actualiza CADA vez que se guarda la cita
