@@ -10,14 +10,15 @@ from django import forms
 from django.contrib.auth import get_user_model
 #timezone: para saber la fecha y hora actual en Colombia
 from django.utils import timezone
-
 from mascotas.models import Mascota
-
 #Nuestros modelos y reglas
 from .models import Cita, Servicio, Estado, cliente, MINUTOS_POR_BLOQUE
+# las reglas de disponibilidad (paso 5)
+from .disponibilidad import revisa_disponibilidad
 
 #Guardamos el modelo de usuario en una variable para usarlo a bajo
 Usuario = get_user_model()
+
 
 class CitaClienteForm(forms.ModelForm):
     
@@ -109,21 +110,36 @@ def clean(self):
     #clean() se ejecuta despues de los celan_<campo>
     #Aqui van las reglas que se necesitan comparar varias campos
     datos = super().clean()
+    # Sacamos los 4 datos que escogió el cliente.
+    # .get() devuelve None si ese campo tuvo un error antes.
     fecha = datos.get('fecha')
-    hora = datos.get('hora_inicio')
+    hora = hora.get('hora_inicio')
+    servicio = servicio.get('servicio')
+    veterinario = veterinario.get('veterinario')
     
-    #.get() devuelve None si el campo tuvo error antes,
-    # asi que revisamos si los dos llegaron bien
+    # ----- REVISIÓN A: si es para hoy, la hora no puede haber pasado -----
     if fecha and hora:
         ahora = timezone.localtime()    #fecha y hora actual en colombia
-        #si es para hoy, la hora noo puede haber pasado ya
-        if fecha == ahora.date() and hora.time():
-            raise forms.ValidationError('Lamentablemente esa hora ya paso, escoge una mas tarde que sea valida')
+        if fecha == ahora.date() and hora <= ahora.time():
+            raise forms.ValidationError ('Lamentablemente esa hora ya paso, escoge una mas tarde que sea valida')
+    
+    #------ REVISION B: ¿el veterinario puede atender a esa hora?---------
+    #Solo revisamos si llegaron los 4 datos sin errores
+    if fecha and hora and servicio and veterinario:
+        #Le preguntamos a disponibilidad.py
+        #Responde None si todo esta bien, o un texto con el problema.
+        problema = revisa_disponibilidad(
+            veterinario, fecha, hora, servicio,
+            # self.instance.pk = el id de la cita si se está EDITANDO.
+            # Si es una cita nueva, es None y no se excluye nada.
+            excluir_cita_id=self.instance.pk,
+        )
+        # Si hbu algun problema, se lo mostramos al cliente
+        if problema:
+            raise forms.ValidationError(problema)
+    #Siempre devolvemos los datos al final (fuera de los if)
+    return datos
         
-        #PASO 5: aqui vamos a revisar que el veterinario trabaje
-        # ese dia, que no este de vacaciones y que el espacio este libre
-        
-        return datos
 
 
 #---------------------------------------------------------------------------------------------------------------
