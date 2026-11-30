@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     'citas',
     'calidad',
     'productos',
+    'provedores',
 ]
 
 AUTH_USER_MODEL = 'usuarios.Usuario'
