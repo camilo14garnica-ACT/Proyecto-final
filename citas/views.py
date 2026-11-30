@@ -1,168 +1,81 @@
-from datetime import timedelta
+# ============================================================
+# VISTAS DE CITAS
+# La vista es el "cerebro" de cada página: recibe la petición,
+# decide qué datos usar y qué plantilla mostrar.
+# ============================================================
 
+# messages: avisos que se muestran una vez (ej. "cita solicitada")
 from django.contrib import messages
-from django.core.exceptions import ValidationError
-from django.db.models import Prefetch
-from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
-from django.utils.dateparse import parse_date
-from django.views.decorators.http import require_GET, require_http_methods
+# IntegrityError: el error que da la base de datos si se rompe una regla (UniqueConstraint)
+from django.db import IntegrityError, transaction
+# reverse_lazy: convierte el NOMBRE de una url en su dirección (ej. 'citas:mis_citas' -> '/citas/mis-citas/')
+from django.urls import reverse_lazy
+# Las vistas genéricas de Django
+from django.views.generic import CreateView, ListView
 
-from . import services
-from .forms import AgendarCitaForm
-from .models import HORAS_MINIMAS_CANCELAR, CategoriaServicio, Cita, Servicio, ahora_local
-from .permisos import solo_clientes
+from .forms import CitaClienteForm
+from .mixins import ClienteRequeridoMixin
+from .models import Cita
 
+# ============================================================
+# CLIENTE: PEDIR UNA CITA
+# ============================================================
 
-
-def lista_servicios(request):
-    """Página pública con los servicios activos, agrupados por categoría."""
-    categorias = (
-        CategoriaServicio.objects.filter(estado="ACTIVO")
-        .prefetch_related(
-            Prefetch(
-                "servicios",
-                queryset=Servicio.objects.filter(estado="ACTIVO"),
-                to_attr="servicios_activos",
-            )
-        )
-    )
-    categorias = [c for c in categorias if c.servicios_activos]
-    return render(request, "citas/servicios.html", {"categorias": categorias})
-
-
-@solo_clientes
-@require_http_methods(["GET", "POST"])
-def agendar_cita(request):
-    if request.method == "POST":
-        form = AgendarCitaForm(request.POST, cliente=request.user)
-        if form.is_valid():
-            datos = form.cleaned_data
-            try:
-                cita = services.agendar_cita(
-                    cliente=request.user,
-                    mascota=datos["mascota"],
-                    servicio=datos["servicio"],
-                    fecha=datos["fecha"],
-                    hora=datos["hora"],
-                    agendada_por=request.user,
-                )
-            except services.ReglaDeCitaError as error:
-                form.add_error(None, str(error))
-            except ValidationError as error:
-                form.add_error(None, error)
-            else:
-                messages.success(
-                    request,
-                    f"Tu cita quedó agendada para el {cita.fecha:%d/%m/%Y} a las {cita.hora_inicio:%H:%M}.",
-                )
-                return redirect("citas:mis_citas")
-    else:
-        #si viene desde la pagina de servicios, ya trae el servicio elegido
-        form = AgendarCitaForm(clientes=request.user, initial={"servicio": request.GET.get("servicio")})
+class CitaCreateView(ClienteRequeridoMixin, CreateView):
+    model = Cita                        #que modelo crea
+    form_class = CitaClienteForm        # que formulario usa
+    template_name = 'citas/cita_form.html'  #que plantilla muestra
+    success_url = reverse_lazy('citas:mis_citas')   #a donde va si todo sale bien
+    
+    def get_form_kwargs(self):
+        # Aquí armamos los datos con que se crea el formulario.
+        # Le agregamos 'cliente' para que el __init__ del formulario
+        # muestre SOLO las mascotas de este usuario.
+        kwargs = super().get_form_kwargs()
+        kwargs['cliente'] = self.request.user
+        return kwargs
+    
+    def form_valid(self, form):
+        # Se ejecuta cuando el formulario pasó TODAS las revisiones.
+        # form.instance = la cita que está a punto de guardarse.
+        form.instance.creada_por = self.request.user
+        #El estado NO lo tocamos: queda PENDIENTE (El valor por defecto del modelo)
         
-    hoy = ahora_local().date()
-    contexto = {
-        "form": form,
-        "tiene_mascotas": form.fields["mascota"].queryset.exists(),
-        "fecha_min": hoy,
-        # FullCalendar trata el final del rango como "hasta, sin incluir"
-        "fecha_max": hoy + timedelta(days=services.DIAS_MAXIMOS_AGENDA + 1),
-    }
-    
-    return render(request, "citas/agendar,html", contexto)
-
-@solo_clientes
-def mis_citas(request):
-    ahora = ahora_local()
-    citas = Cita.objects.filter(cliente=request.user).select_related(
-        "mascota", "servicio", "veterinario"
-    )
-    proximas, anteriores = [], []
-    for cita in citas:
-        activa = cita.estado in (Cita.Estado.PENDIENTE, Cita.Estado.CONFIRMADA)
-        if activa and cita.inicio >= ahora:
-            cita.cancelable = cita.puede_cancelar_cliente(ahora)
-            proximas.append(cita)
-        else:
-            anteriores.append(cita)
-    proximas.sort(key=lambda c: c.inicio)
-    anteriores.sort(key=lambda c: c.inicio, reverse=True)
-
-    return render(request, "citas/mis_citas.html", {
-        "proximas": proximas,
-        "anteriores": anteriores,
-        "horas_cancelar": HORAS_MINIMAS_CANCELAR,
-    })
-    
-@solo_clientes
-@require_http_methods(["GET", "POST"])
-def cancelar_cita(request, pk):
-    # Solo encuentra citas del propio cliente: si cambia el número en la dirección, da 404
-    cita = get_object_or_404(
-        Cita.objects.select_related("mascota", "servicio", "veterinario"),
-        pk=pk,
-        cliente=request.user,
-    )
-
-    if request.method == "POST":
-        motivo = request.POST.get("motivo", "").strip()[:200]
         try:
-            services.cancelar_cita(cita, request.user, motivo)
-        except services.ReglaDeCitaError as error:
-            messages.error(request, str(error))
-        else:
-            messages.success(request, "Tu cita fue cancelada.")
-        return redirect("citas:mis_citas")
-    
-    return render(request, "citas/cancelar_cita.html", {
-        "cita": cita,
-        "puede_cancelar": cita.puede_cancelar_cliente(),
-        "horas_cancelar": HORAS_MINIMAS_CANCELAR,
-    })
-def _servicio_activo(request):
-    """Lee ?servicio=<id> de la dirección. Devuelve None si no es válido."""
-    try:
-        pk = int(request.GET.get("servicio", ""))
-    except ValueError:
-        return None
-    return Servicio.objects.filter(pk=pk, estado="ACTIVO", categoria__estado="ACTIVO").first()
+            # transaction.atomic(): si algo falla al guardar, se deshace todo
+            with transaction.atomic():
+                respuesta = super().form_valid(form)
+        except IntegrityError:
+            # Caso raro: dos clientes pidieron el MISMO espacio al mismo segundo.
+            # El formulario aprobó a los dos, pero la base de datos (UniqueConstraint)
+            # solo deja guardar al primero. Al segundo le mostramos este aviso.
+            form.add_error(None, 'Alguien acaba de tomar ese horario. Por favor escoge otro')
+            return self.form_invalid(form)
+        
+        messages.success(
+            self.request,
+            'Tu cita fue solicitada. Te avisareos cuando la veterinaria la confirme'
+        )
+        return respuesta
 
 
-def _fecha(texto):
-    """'2026-11-20' o '2026-11-20T00:00:00-05:00' -> date (o None si no es válida)."""
-    try:
-        return parse_date((texto or "")[:10])
-    except ValueError:
-        return None
-    
-    
-@solo_clientes
-@require_GET
-def api_horarios(request):
-    """Horas libres de un día para el servicio elegido."""
-    servicio = _servicio_activo(request)
-    fecha = _fecha(request.GET.get("fecha"))
-    if servicio is None or fecha is None:
-        return JsonResponse({"error": "Datos no válidos."}, status=400)
-    horas = [f"{hora:%H:%M}" for hora in services.horarios_libres(servicio, fecha)]
-    return JsonResponse({"horas": horas})
+# ============================================================
+# CLIENTE: VER MIS CITAS
+# ============================================================
 
+class MisCitasView(ClienteRequeridoMixin, ListView):
+    template_name = 'citas/mis_citas.html'
+    # Nombre con que la lista llega a la plantilla: {% for cita in citas %}
+    context_object_name = 'citas'
     
-    @solo_clientes
-    @require_GET
-    def api_dias(request):
-        """dias  con horarios libres, en el formato que entiende fullcalendar."""
-        servicio = _servicio_activo(request)
-        desde = _fecha(request.GET.get("start"))
-        hasta = _fecha(require_GET.get("end"))
-        if Servicio is none:
-            return JsonResponse([], safe=False) # todavia no eligio servicio
-        if desde is none or hasta is none:
-            return JsonResponse({"error": "datos no validos."}, status=400)
-        dias = services.dias_con_disponibilidad(servicio, desde, hasta)
-        eventos =[
-           {"start": f"{dia:%Y-%m-%d}", "display": "background", "color": "#198754"}
-        for dia in dias
-    ]
-    return JsonResponse(eventos, safe=False)
+    def get_queryset(self):
+        # SOLO las citas de las mascotas de este cliente.
+        # mascota__Cliente = "el dueño de la mascota" (doble guion bajo)
+        return (
+            Cita.objects.filter(mascota__cliente=self.request.user)
+            # Trae mascota, servicio y veterinario en la misma consulta (más rápido)
+            .select_related('mascota', 'servicio', 'veterinario')
+            # las mas nuevas primero 
+            .order_by('-fecha', '-hora_inicio')
+        )
+        

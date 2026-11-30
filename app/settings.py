@@ -160,10 +160,10 @@ AUTH_PASSWORD_VALIDATORS = [
 # ============================================================
 # INTERNACIONALIZACIÓN
 # ============================================================
-LANGUAGE_CODE = 'en-co'
-TIME_ZONE = 'America/Bogota'
+LANGUAGE_CODE = 'es-co'               # Idioma: español de Colombia
+TIME_ZONE = 'America/Bogota'          # Hora de Colombia (por defecto Django trae 'UTC')
 USE_I18N = True
-USE_TZ = True
+USE_TZ = True                         # Django maneja las horas con zona horaria
 
 
 # ============================================================
