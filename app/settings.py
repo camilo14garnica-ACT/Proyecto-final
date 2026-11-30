@@ -68,7 +68,7 @@ INSTALLED_APPS = [
     'mascotas',
     'historial_clinico',
     'citas',
-    #'calidad',
+    'calidad',
     'productos',
 ]
 
