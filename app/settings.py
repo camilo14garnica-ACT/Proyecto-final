@@ -116,6 +116,7 @@ WSGI_APPLICATION = 'app.wsgi.application'
 USE_POSTGRES = os.getenv('USE_POSTGRES', 'True').lower() in ('true', '1', 't')
 DATABASE_URL = os.getenv('DATABASE_URL')
 
+
 if DATABASE_URL:
     DATABASES = {
         'default': dj_database_url.parse(
