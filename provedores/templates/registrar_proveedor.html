@@ -1,0 +1,132 @@
+{% extends 'proveedores/base.html' %}
+
+{% block title %}
+    {% if editando %}Editar Proveedor{% else %}Registrar Proveedor{% endif %} | Gestión de Proveedores
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">
+                    <i class="bi bi-{% if editando %}pencil{% else %}plus-circle{% endif %}"></i>
+                    {% if editando %}Editar Proveedor{% else %}Registrar Nuevo Proveedor{% endif %}
+                </h4>
+            </div>
+            <div class="card-body p-4">
+                <form method="POST" novalidate>
+                    {% csrf_token %}
+
+                    <!-- NIT -->
+                    <div class="mb-3">
+                        <label for="{{ form.nit.id_for_label }}" class="form-label fw-bold">
+                            NIT <span class="text-danger">*</span>
+                        </label>
+                        {{ form.nit }}
+                        {% if form.nit.errors %}
+                            <div class="text-danger small mt-1">
+                                {% for error in form.nit.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Razón Social -->
+                    <div class="mb-3">
+                        <label for="{{ form.razon_social.id_for_label }}" class="form-label fw-bold">
+                            Razón Social <span class="text-danger">*</span>
+                        </label>
+                        {{ form.razon_social }}
+                        {% if form.razon_social.errors %}
+                            <div class="text-danger small mt-1">
+                                {% for error in form.razon_social.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Tipo de Persona -->
+                    <div class="mb-3">
+                        <label for="{{ form.tipo_persona.id_for_label }}" class="form-label fw-bold">
+                            Tipo de Persona <span class="text-danger">*</span>
+                        </label>
+                        {{ form.tipo_persona }}
+                    </div>
+
+                    <!-- Contacto y Teléfono -->
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.nombre_contacto.id_for_label }}" class="form-label fw-bold">
+                                Nombre del Contacto <span class="text-danger">*</span>
+                            </label>
+                            {{ form.nombre_contacto }}
+                            {% if form.nombre_contacto.errors %}
+                                <div class="text-danger small mt-1">
+                                    {% for error in form.nombre_contacto.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.telefono.id_for_label }}" class="form-label fw-bold">
+                                Teléfono <span class="text-danger">*</span>
+                            </label>
+                            {{ form.telefono }}
+                            {% if form.telefono.errors %}
+                                <div class="text-danger small mt-1">
+                                    {% for error in form.telefono.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Correo -->
+                    <div class="mb-3">
+                        <label for="{{ form.correo.id_for_label }}" class="form-label fw-bold">
+                            Correo Electrónico <span class="text-danger">*</span>
+                        </label>
+                        {{ form.correo }}
+                        {% if form.correo.errors %}
+                            <div class="text-danger small mt-1">
+                                {% for error in form.correo.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Dirección y Ciudad -->
+                    <div class="mb-3">
+                        <label for="{{ form.direccion.id_for_label }}" class="form-label fw-bold">
+                            Dirección <span class="text-danger">*</span>
+                        </label>
+                        {{ form.direccion }}
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.ciudad.id_for_label }}" class="form-label fw-bold">
+                                Ciudad <span class="text-danger">*</span>
+                            </label>
+                            {{ form.ciudad }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.estado.id_for_label }}" class="form-label fw-bold">
+                                Estado
+                            </label>
+                            {{ form.estado }}
+                        </div>
+                    </div>
+
+                    <!-- Botones -->
+                    <div class="d-flex gap-2 mt-3">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save"></i>
+                            {% if editando %}Actualizar{% else %}Registrar{% endif %}
+                        </button>
+                        <a href="{% url 'lista_proveedores' %}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Cancelar
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
