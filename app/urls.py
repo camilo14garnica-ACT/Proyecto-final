@@ -14,6 +14,7 @@ urlpatterns = [
     path('mascotas/', include('mascotas.urls')),
     path('historial/', include('historial_clinico.urls')),
     path('calidad/', include('calidad.urls')),
+    path('provedores/', include('provedores.urls')),
 ]
 
 if settings.DEBUG:

@@ -1,0 +1,153 @@
+{% extends 'partials/base-admin.html' %}
+
+{% block title %}{{ titulo }} | Mascott{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-2">
+
+  <div class="d-flex align-items-center gap-2 mb-4">
+    <a href="{% url 'lista_provedores' %}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-arrow-left"></i>
+    </a>
+    <div>
+      <h1 class="h2 mb-0"><i class="bi bi-truck me-2"></i>{{ titulo }}</h1>
+    </div>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="card shadow-sm" style="max-width: 800px;">
+    <div class="card-header bg-dark text-white">
+      <h2 class="h5 mb-0">Datos del proveedor</h2>
+    </div>
+    <div class="card-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+
+        <!-- Identificación -->
+        <h6 class="text-muted text-uppercase small fw-bold border-bottom pb-1 mb-3">
+          Identificación
+        </h6>
+        <div class="row g-3 mb-3">
+          <div class="col-md-8">
+            <label for="{{ form.nombre.id_for_label }}" class="form-label fw-semibold">
+              {{ form.nombre.label }} <span class="text-danger">*</span>
+            </label>
+            {{ form.nombre }}
+            {% if form.nombre.errors %}
+              <div class="invalid-feedback d-block">{{ form.nombre.errors|join:', ' }}</div>
+            {% endif %}
+          </div>
+          <div class="col-md-4">
+            <label for="{{ form.estado.id_for_label }}" class="form-label fw-semibold">
+              {{ form.estado.label }}
+            </label>
+            {{ form.estado }}
+            {% if form.estado.errors %}
+              <div class="invalid-feedback d-block">{{ form.estado.errors|join:', ' }}</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
+            <label for="{{ form.tipo_documento.id_for_label }}" class="form-label fw-semibold">
+              {{ form.tipo_documento.label }} <span class="text-danger">*</span>
+            </label>
+            {{ form.tipo_documento }}
+            {% if form.tipo_documento.errors %}
+              <div class="invalid-feedback d-block">{{ form.tipo_documento.errors|join:', ' }}</div>
+            {% endif %}
+          </div>
+          <div class="col-md-8">
+            <label for="{{ form.numero_documento.id_for_label }}" class="form-label fw-semibold">
+              {{ form.numero_documento.label }} <span class="text-danger">*</span>
+            </label>
+            {{ form.numero_documento }}
+            {% if form.numero_documento.errors %}
+              <div class="invalid-feedback d-block">{{ form.numero_documento.errors|join:', ' }}</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Contacto -->
+        <h6 class="text-muted text-uppercase small fw-bold border-bottom pb-1 mb-3">
+          Información de contacto
+        </h6>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label for="{{ form.telefono.id_for_label }}" class="form-label fw-semibold">
+              {{ form.telefono.label }}
+            </label>
+            {{ form.telefono }}
+            {% if form.telefono.errors %}
+              <div class="invalid-feedback d-block">{{ form.telefono.errors|join:', ' }}</div>
+            {% endif %}
+          </div>
+          <div class="col-md-6">
+            <label for="{{ form.email.id_for_label }}" class="form-label fw-semibold">
+              {{ form.email.label }}
+            </label>
+            {{ form.email }}
+            {% if form.email.errors %}
+              <div class="invalid-feedback d-block">{{ form.email.errors|join:', ' }}</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-8">
+            <label for="{{ form.direccion.id_for_label }}" class="form-label fw-semibold">
+              {{ form.direccion.label }}
+            </label>
+            {{ form.direccion }}
+          </div>
+          <div class="col-md-4">
+            <label for="{{ form.ciudad.id_for_label }}" class="form-label fw-semibold">
+              {{ form.ciudad.label }}
+            </label>
+            {{ form.ciudad }}
+          </div>
+        </div>
+
+        <!-- Comercial -->
+        <h6 class="text-muted text-uppercase small fw-bold border-bottom pb-1 mb-3">
+          Información comercial
+        </h6>
+        <div class="mb-3">
+          <label for="{{ form.categoria.id_for_label }}" class="form-label fw-semibold">
+            {{ form.categoria.label }}
+          </label>
+          {{ form.categoria }}
+          <div class="form-text">{{ form.categoria.help_text }}</div>
+        </div>
+        <div class="mb-4">
+          <label for="{{ form.observaciones.id_for_label }}" class="form-label fw-semibold">
+            {{ form.observaciones.label }}
+          </label>
+          {{ form.observaciones }}
+        </div>
+
+        <!-- Botones -->
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-circle me-1"></i> {{ accion }}
+          </button>
+          <a href="{% url 'lista_provedores' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-x-circle me-1"></i> Cancelar
+          </a>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

@@ -91,6 +91,13 @@
             <i class="bi bi-balloon-heart"></i> Mascotas
           </a>
 
+          <a
+            href="{% url 'lista_provedores' %}"
+            class="{% if 'proveedor' in actual %}activo{% endif %}"
+          >
+            <i class="bi bi-truck"></i> Proveedores
+          </a>
+
           <div
             class="panel-seccion-titulo text-muted small text-uppercase px-3 pt-3 pb-1"
             style="font-size: 0.72rem; letter-spacing: 0.5px"
