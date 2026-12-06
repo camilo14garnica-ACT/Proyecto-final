@@ -278,3 +278,5 @@ def admin_encuestas_list(request):
         'promedio': round(promedio, 2),
         'distribucion': distribucion,
     })
+    
+

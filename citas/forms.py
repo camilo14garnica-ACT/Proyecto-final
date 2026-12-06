@@ -1,161 +1,122 @@
-# ============================================================
-# FORMULARIOS DE CITAS
-# Un formulario dibuja los campos en la página, filtra las opciones
-# que puede ver cada usuario y revisa los datos antes de guardar.
-# ============================================================
-
-# forms: la base para crear formularios en Django
 from django import forms
-# get_user_model: trae tu modelo Usuario sin importarlo directamente
 from django.contrib.auth import get_user_model
-#timezone: para saber la fecha y hora actual en Colombia
-from django.utils import timezone
-from mascotas.models import Mascota
-#Nuestros modelos y reglas
-from .models import Cita, Servicio, Estado, cliente, MINUTOS_POR_BLOQUE
-# las reglas de disponibilidad (paso 5)
-from .disponibilidad import revisa_disponibilidad
+from django.db.models import Q
 
-#Guardamos el modelo de usuario en una variable para usarlo a bajo
+from mascotas.models import Mascota
+
+from .models import CategoriaServicio, Cita, DiaNoDisponible, HorarioVeterinario, Servicio
+
 Usuario = get_user_model()
 
 
-class CitaClienteForm(forms.ModelForm):
-    
-    class Meta:
-        #de que modelo sale el formulario
-        model = Cita
-        #campos que el cliente si puede llenar
-        # 'estado' NO está aquí a propósito: el cliente nunca puede
-        # mandar una cita ya confirmada, aunque haga trampa desde el navegador.
-        fields = ['mascota', 'servicio', 'veterinario', 'fecha', 'hora_inicio', 'motivo' ]
-        
-        # widgets = cómo se dibuja cada campo en el HTML.
-        # 'class' son las clases de Bootstrap para que se vea bonito.
-        
-        widgets = {
-            'mascota': forms.Select(attrs={'clas': 'forms-select'}),
-            'servicio': forms.Select(attar={'clas': 'forms-select'}),
-            'veterinario': forms.Select(attrs={'clas': 'forms-select'}),
-            # type='date' hace que el navegador muestre un calendario
-            'fecha': forms.DateInput(
-                attrs={'type': 'date', 'class': 'form-control'},
-                format='%Y-%m-%d'
-            ),
-            # type='time' muestra un selector de hora.
-            # step=1800 = de 30 en 30 minutos (1800 segundos)
-            'hora_inicio': forms.TimeInput(
-                attrs={'type': 'time', 'step':1800, 'class': 'forms-control'},
-                format='%H:%M'
-            ),
-            'motivo': forms.Textarea(attrs={
-                'rows': 3, 'class': 'forms-control',
-                'placeholder': 'Cuentanos que le paso a tu mascota'
-            }),
-        }
+class BootstrapMixin:
+    """Le pone el estilo de Bootstrap 5 a todos los campos del formulario."""
+
     def __init__(self, *args, **kwargs):
-        # __init__ se ejecuta cuando se crea el formulario.
-        # Recibe 'cliente' (el usuario que inició sesión). Se lo pasa la vista.
-        super().__init__(*args ,**kwargs)
-        
-        # 1. MASCOTAS: solo las del cliente y que estén activas.
-        #    Si alguien manda el número de una mascota ajena, el formulario
-        #    la rechaza porque no está en esta lista. Eso es SEGURIDAD.
-        if cliente is not None:
-            self.fields['mascota'].queryset = Mascota.objects.filter(
-                Cliente=cliente, estado='ACTIVO'
-            )
-        else:
-            # Sin cliente no mostramos ninguna mascota
-            self.fields['mascota'].queryset = Mascota.objects.none()
-        
-        #2. SERVICIOS: solo los activos.
-        #select_related trae la categoría en la misma consulta (más rápido).
-        self.fields['servicio'].queryset = (
-            Servicio.objects.filter(estado=Estado.ACTIVO). select_related('categoria')
-        )
-        
-        # 3. VETERINARIOS: solo usuarios con rol VETERINARIO y cuenta activa
-        self.fields['veterinario'].label_from_instance = (
-            lambda vet: vet.get_full_name() or vet.username
-        )
-        
-        #Textos de ayuda que salen debajo de cada campo
-        self.fields['hora_inicio'].help_text = 'las citas en punto o y media (ej 8:00 a 8:30)'
-        
-
-#------------------------ REVISIONES DE UN SOLO CAMPO --------------------------------------------
-# Django ejecuta solo los metodos que se llaman clean_<nombre_del_campo>
-
-def clean_fecha(self):
-    #clean_data = los datos que ya pasaron la revision basica
-    fecha = self.cleaned_data['fecha']
-    #localdate la fecha de hoy en colombia 
-    if fecha < timezone.localdate():
-        raise forms.ValidationError(' No puedes agendar una cita que ya paso')
-    return fecha #Siempre hay que devolver un valor revisado
-
-def clean_hora_inicio(self):
-    hora = self.clean_data['hora_inicio']
-    # % es "residuo de la division". 8:30 -> 30 % 30 = 0 ✅ 8:15 -> 15 % 30 = 15 ❌
-    if hora.minute % MINUTOS_POR_BLOQUE or hora.second:
-        raise forms.ValidationError('Escoge una hora en punto o y media (ej. 8:00 o 8:30)')
-    return hora
+        super().__init__(*args, **kwargs)
+        for campo in self.fields.values():
+            widget = campo.widget
+            if isinstance(widget, forms.HiddenInput):
+                continue
+            if isinstance(widget, forms.CheckboxInput):
+                clase = "form-check-input"
+            elif isinstance(widget, (forms.Select, forms.SelectMultiple)):
+                clase = "form-select"
+            else:
+                clase = "form-control"
+            widget.attrs["class"] = f"{widget.attrs.get('class', '')} {clase}".strip()
 
 
-#---------------------------- REVISIONES DE UN SOLO CAMPO ----------------------------------
-#Django ejecuta solo los metodos que ya pasaron las revisiones basicas
+# ---------------------------------------------------------------- panel del administrador
 
-def clean(self):
-    #clean() se ejecuta despues de los celan_<campo>
-    #Aqui van las reglas que se necesitan comparar varias campos
-    datos = super().clean()
-    # Sacamos los 4 datos que escogió el cliente.
-    # .get() devuelve None si ese campo tuvo un error antes.
-    fecha = datos.get('fecha')
-    hora = hora.get('hora_inicio')
-    servicio = servicio.get('servicio')
-    veterinario = veterinario.get('veterinario')
-    
-    # ----- REVISIÓN A: si es para hoy, la hora no puede haber pasado -----
-    if fecha and hora:
-        ahora = timezone.localtime()    #fecha y hora actual en colombia
-        if fecha == ahora.date() and hora <= ahora.time():
-            raise forms.ValidationError ('Lamentablemente esa hora ya paso, escoge una mas tarde que sea valida')
-    
-    #------ REVISION B: ¿el veterinario puede atender a esa hora?---------
-    #Solo revisamos si llegaron los 4 datos sin errores
-    if fecha and hora and servicio and veterinario:
-        #Le preguntamos a disponibilidad.py
-        #Responde None si todo esta bien, o un texto con el problema.
-        problema = revisa_disponibilidad(
-            veterinario, fecha, hora, servicio,
-            # self.instance.pk = el id de la cita si se está EDITANDO.
-            # Si es una cita nueva, es None y no se excluye nada.
-            excluir_cita_id=self.instance.pk,
-        )
-        # Si hbu algun problema, se lo mostramos al cliente
-        if problema:
-            raise forms.ValidationError(problema)
-    #Siempre devolvemos los datos al final (fuera de los if)
-    return datos
-        
+class CategoriaServicioForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = CategoriaServicio
+        fields = ["nombre", "descripcion", "estado"]
 
 
-#---------------------------------------------------------------------------------------------------------------
-# FORMULARIO DEL PERSONAL: RECHAZAR UNA CITA
-#Es un Form normal (no ModelForm) por que solo pide Texto;
-#el cambio de estado lo hace el metodo rechazar() del modelo.
-#---------------------------------------------------------------------------------------------------------------
+class ServicioForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = Servicio
+        fields = ["nombre", "descripcion", "categoria", "precio", "bloques", "estado"]
+        labels = {"bloques": "Bloques de 30 minutos (1 = 30 min, 2 = 1 hora...)"}
+        widgets = {
+            "descripcion": forms.Textarea(attrs={"rows": 3}),
+            "precio": forms.NumberInput(attrs={"min": 0, "step": "100"}),
+            "bloques": forms.NumberInput(attrs={"min": 1, "max": 16}),
+        }
 
-class RechazoCitaForm(forms.Form):
-    nota = forms.CharField(
-        label='Motivo del rechazo',
-        min_length=5, #Obliga a escribir algo util, no solo no
-        widget=forms.Textarea(attrs={
-            'rows': 3, 'class': 'form-control',
-            'placeholder': 'Ej: el veterinario tiene una cirugia a esa hora'
-        })
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Solo categorías activas (más la que ya tiene el servicio, si se está editando)
+        filtro = Q(estado=CategoriaServicio.Estado.ACTIVO)
+        if self.instance.pk:
+            filtro |= Q(pk=self.instance.categoria_id)
+        self.fields["categoria"].queryset = CategoriaServicio.objects.filter(filtro)
+
+
+class HorarioVeterinarioForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = HorarioVeterinario
+        fields = ["veterinario", "dia_semana", "hora_inicio", "hora_fin", "activo"]
+        widgets = {
+            "hora_inicio": forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+            "hora_fin": forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["veterinario"].queryset = Usuario.objects.filter(rol="VETERINARIO", is_active=True)
+
+
+class DiaNoDisponibleForm(BootstrapMixin, forms.ModelForm):
+    class Meta:
+        model = DiaNoDisponible
+        fields = ["veterinario", "fecha_inicio", "fecha_fin", "motivo"]
+        widgets = {
+            "fecha_inicio": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "fecha_fin": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["veterinario"].queryset = Usuario.objects.filter(rol="VETERINARIO", is_active=True)
+        self.fields["veterinario"].empty_label = "Toda la veterinaria"
+        self.fields["veterinario"].label = "Veterinario"
+
+
+class CambiarEstadoCitaForm(BootstrapMixin, forms.Form):
+    """Lo usa el personal para cambiar el estado de una cita."""
+
+    estado = forms.ChoiceField(choices=Cita.Estado.choices)
+    observaciones = forms.CharField(
+        required=False, widget=forms.Textarea(attrs={"rows": 3}), label="Observaciones"
     )
-    
-    
+    motivo = forms.CharField(required=False, max_length=200, label="Motivo (si la cancelas)")
+
+
+# ---------------------------------------------------------------- agendar (cliente y personal)
+
+class AgendarCitaForm(forms.Form):
+    """La fecha y la hora se eligen en el calendario de la página.
+
+    Lo usa el cliente para sí mismo y el personal para agendar por un cliente.
+    """
+
+    servicio = forms.ModelChoiceField(
+        queryset=Servicio.objects.filter(estado="ACTIVO", categoria__estado="ACTIVO"),
+        empty_label="Elige un servicio",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    mascota = forms.ModelChoiceField(
+        queryset=Mascota.objects.none(),
+        empty_label="Elige la mascota",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    fecha = forms.DateField(widget=forms.HiddenInput)
+    hora = forms.TimeField(input_formats=["%H:%M"], widget=forms.HiddenInput)
+
+    def __init__(self, *args, cliente, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Solo las mascotas activas del cliente
+        self.fields["mascota"].queryset = Mascota.objects.filter(Cliente=cliente, estado="ACTIVO")
